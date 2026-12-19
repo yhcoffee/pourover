@@ -14,7 +14,7 @@ For a login-free shared workspace, the recipe path must permit unauthenticated r
     "pourover": {
       "library": {
         ".read": true,
-        ".write": true,
+        ".write": "newData.exists()",
         ".validate": "newData.hasChildren(['revision','payload']) && newData.child('revision').isNumber() && newData.child('payload').isString() && newData.child('payload').val().length <= 5000000"
       }
     }
@@ -26,4 +26,4 @@ To migrate existing browser-local recipes, export a JSON backup from the local a
 
 ## Build
 
-The app is built as `app.js` with esbuild. The deployed site loads the companion stylesheet and Firebase web configuration, both in this repository. Source files are in `src`.
+Run `npm install`, then `npm run build` to regenerate the static app and stylesheet. Run `npm test` to check cloud read, transaction, and conflict behavior with mock data. GitHub Pages should publish from the main branch root. Source files are in `src`.
