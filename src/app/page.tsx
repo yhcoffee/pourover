@@ -79,6 +79,7 @@ const MemoPrintSheet=memo(PrintSheet);
 export default function App(){
  const [coffees,setCoffees]=useState<Coffee[]>([]),[revision,setRevision]=useState(0),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState(""),[selected,setSelected]=useState(""),[query,setQuery]=useState(""),[draft,setDraft]=useState<Coffee|null>(null),[tab,setTab]=useState<Kind>("hot"),[view,setView]=useState<"recipes"|"print"|"backup">("recipes"),[chosen,setChosen]=useState<string[]>([]),[notice,setNotice]=useState("");
  const [menuOpen,setMenuOpen]=useState(false);
+ const menuTriggerRef=useRef<HTMLButtonElement>(null),menuCloseRef=useRef<HTMLButtonElement>(null);
  const [filter,setFilter]=useState<"all"|"active"|"deprecated">("all");
  const [slot,setSlot]=useState<{id:string;index:number;height:number}|null>(null);
  const listRef=useRef<HTMLDivElement>(null);
@@ -117,7 +118,7 @@ export default function App(){
  async function load(){
   const generation=++loadGeneration.current;
   cloudRef.current?.close();cloudRef.current=null;readyRef.current=false;latestRef.current=null;
-  setLoaded(false);setLoading(true);setError("");setConnectionIssue("");
+  setLoaded(false);setMenuOpen(false);setLoading(true);setError("");setConnectionIssue("");
   try{
    const session=await openCloud(remote=>{
     if(generation!==loadGeneration.current)return;
@@ -214,9 +215,17 @@ export default function App(){
    const next=dataRef.current.coffees.filter(x=>x.id!==c.id);
    if(await persist(next)){setSelected(prev=>prev===c.id?next[0]?.id||"":prev);setChosen(prev=>prev.filter(id=>id!==c.id));setNotice("Coffee deleted");}
  }
- function openPrint(id?:string){setChosen(id?[id]:dataRef.current.coffees.filter(c=>!c.deprecated).map(c=>c.id));setView("print");setMenuOpen(false);}
- function navigate(next:"recipes"|"backup"){setView(next);setMenuOpen(false);}
- useEffect(()=>{if(!menuOpen)return;const onKey=(e:KeyboardEvent)=>{if(e.key==="Escape")setMenuOpen(false)};window.addEventListener("keydown",onKey);return()=>window.removeEventListener("keydown",onKey)},[menuOpen]);
+ function closeMenu(){setMenuOpen(false);if(menuOpen&&window.matchMedia("(max-width:760px)").matches)menuTriggerRef.current?.focus({preventScroll:true})}
+ function openPrint(id?:string){setChosen(id?[id]:dataRef.current.coffees.filter(c=>!c.deprecated).map(c=>c.id));setView("print");closeMenu();}
+ function navigate(next:"recipes"|"backup"){setView(next);closeMenu();}
+ useEffect(()=>{
+  if(!menuOpen)return;
+  menuCloseRef.current?.focus({preventScroll:true});
+  const onKey=(e:KeyboardEvent)=>{if(e.key==="Escape"){setMenuOpen(false);menuTriggerRef.current?.focus({preventScroll:true})}};
+  const media=window.matchMedia("(min-width:761px)"),onResize=()=>{if(media.matches)setMenuOpen(false)};
+  window.addEventListener("keydown",onKey);media.addEventListener("change",onResize);
+  return()=>{window.removeEventListener("keydown",onKey);media.removeEventListener("change",onResize)};
+ },[menuOpen]);
  async function reorderCoffee(id:string,targetId:string,after:boolean){
    if(id===targetId||busy||connectionIssue)return;
    const items=dataRef.current.coffees;
@@ -289,13 +298,13 @@ export default function App(){
  return <>
  <div className={"app-shell "+(menuOpen?"nav-open":"")}>
  <aside className="app-navigation" id="pourNavigation" aria-label="Pour Over navigation">
- <div className="nav-head"><a className="brand" href="https://yhcoffee.github.io/" aria-label="YIHUI home">YIHUI</a><button type="button" className="nav-close icon-button" aria-label="Close menu" onClick={()=>setMenuOpen(false)}><X size={22}/></button></div>
+ <div className="nav-head"><a className="brand" href="https://yhcoffee.github.io/" aria-label="YIHUI home">YIHUI</a><button type="button" className="nav-close icon-button" ref={menuCloseRef} aria-label="Close menu" onClick={closeMenu}><X size={22}/></button></div>
  <div className="nav-label">Pour Over</div>
  <nav className="nav-links" aria-label="Sections"><button type="button" className={view==="recipes"?"selected":""} onClick={()=>navigate("recipes")}><CoffeeIcon size={17}/> Coffees</button><button type="button" className={view==="print"?"selected":""} onClick={()=>openPrint()}><Printer size={17}/> Print cards</button></nav>
- <div className="nav-footer"><button type="button" className={"yh-data-link "+(view==="backup"?"selected":"")} onClick={()=>navigate("backup")}><span className="settings-icon" aria-hidden="true">⚙</span> Data &amp; Backup</button><div className="yh-version">YIHUI · Pour Over · v1.1</div></div>
+ <div className="nav-footer"><button type="button" className={"yh-data-link "+(view==="backup"?"selected":"")} onClick={()=>navigate("backup")}><span className="settings-icon" aria-hidden="true">⚙</span> Data &amp; Backup</button><div className="yh-version">YIHUI · Pour Over · v1.2</div></div>
  </aside>
- <button type="button" className="nav-scrim" aria-label="Close menu" onClick={()=>setMenuOpen(false)}/>
- <div className="app-main"><header className="mobilebar"><button type="button" className="button small" aria-label="Open menu" aria-expanded={menuOpen} aria-controls="pourNavigation" onClick={()=>setMenuOpen(true)}>☰ Menu</button><a className="brand" href="https://yhcoffee.github.io/" aria-label="YIHUI home">YIHUI</a></header>
+ <div className="nav-scrim" aria-hidden="true" onClick={closeMenu}/>
+ <div className="app-main"><header className="mobilebar"><button type="button" className="button small menu-trigger" ref={menuTriggerRef} aria-label="Open menu" aria-expanded={menuOpen} aria-controls="pourNavigation" onClick={()=>setMenuOpen(true)}>☰ Menu</button><a className="brand" href="https://yhcoffee.github.io/" aria-label="YIHUI home">YIHUI</a></header>
  <main className="main" key={view}>
  <div className="heading"><div><h1>{view==="print"?"Print brew cards":view==="backup"?"Data & Backup":"Pour Over"}</h1>{view==="print"&&<p>Two coffees per sheet · hot above iced · portrait A4</p>}</div>{view==="recipes"?<div className="heading-actions"><span className="active-count">{activeCoffees.length} active {activeCoffees.length===1?"coffee":"coffees"}</span><button className="button primary" onClick={()=>openEditor()} disabled={loading||busy||!!connectionIssue}><Plus size={16}/> New coffee</button></div>:view==="print"?<button className="button primary" disabled={!pages.length||loading} onClick={()=>window.print()}><Printer size={18}/> Print / Save PDF</button>:null}</div>
  {!draft&&renderError()}
