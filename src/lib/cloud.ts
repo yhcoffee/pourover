@@ -48,10 +48,13 @@ export class CloudLibrary{
      this.latest=first;this.onIssue("");
      if(!this.ready){this.ready=true;clearTimeout(this.timer);this.resolveRead?.(first)}else this.onData(first);
      this.valueUnsub?.();
+     const initialRaw=result.val() as Stored;let firstEvent=true;
      this.valueUnsub=api.onValue(storage,s=>{
       if(this.closed||!this.connected)return;
       try{
-       const next=decode(s.val());
+       const raw=s.val();
+       if(firstEvent){firstEvent=false;const current=raw as Stored|null;if(current&&current.revision===initialRaw.revision&&current.payload===initialRaw.payload)return;}
+       const next=decode(raw);
        // Never reveal a lower revision from stale cache or overwrite it.
        if(this.latest&&next.revision<this.latest.revision){this.onIssue("Cloud revision changed unexpectedly. Reload before making edits.");return}
        this.latest=next;this.onData(next);
