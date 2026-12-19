@@ -1,0 +1,21 @@
+{
+  "name": "yihui-pourover",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "esbuild src/app/main.tsx --bundle --minify --format=iife --outfile=app.js && cp src/app/globals.css styles.css",
+    "test": "esbuild src/test-cloud.ts --bundle --platform=node --format=esm --outfile=.test-cloud.mjs && node .test-cloud.mjs"
+  },
+  "dependencies": {
+    "lucide-react": "^1.31.0",
+    "react": "^19.2.6",
+    "react-dom": "^19.2.6",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.14",
+    "@types/react-dom": "^19.2.3",
+    "esbuild": "^0.28.0",
+    "typescript": "^5.9.3"
+  }
+}
