@@ -1,5 +1,5 @@
 "use client";
-import {useEffect,useMemo,useState,useRef} from "react";
+import {useEffect,useMemo,useState,useRef,memo} from "react";
 import {Coffee as CoffeeIcon, Snowflake, Plus, Search, Pencil, Printer, Copy, Archive, ArchiveRestore, Trash2, X, ChevronUp, ChevronDown, Check, ChevronLeft, AlertCircle, Settings, Download, Upload} from "lucide-react";
 import {exportFile,readBackup,uuid,validateCoffees} from "../lib/storage";
 import {openCloud,CloudLibrary,ConflictError,type Library} from "../lib/cloud";
@@ -75,6 +75,7 @@ function BrewEditor({b,k,change,other}:{b:Brew;k:Kind;change:(b:Brew)=>void;othe
    <label className="field notes-field"><span>Service notes</span><textarea value={b.notes} maxLength={160} onChange={e=>set("notes",e.target.value)} placeholder="Optional · filter, agitation, switch position, ice instructions" rows={2}/><small>{b.notes.length}/160</small></label>
  </div>;
 }
+const MemoPrintSheet=memo(PrintSheet);
 export default function App(){
  const [coffees,setCoffees]=useState<Coffee[]>([]),[revision,setRevision]=useState(0),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState(""),[selected,setSelected]=useState(""),[query,setQuery]=useState(""),[draft,setDraft]=useState<Coffee|null>(null),[tab,setTab]=useState<Kind>("hot"),[view,setView]=useState<"recipes"|"print"|"backup">("recipes"),[chosen,setChosen]=useState<string[]>([]),[notice,setNotice]=useState("");
  const [menuOpen,setMenuOpen]=useState(false);
@@ -87,10 +88,10 @@ export default function App(){
  const [editError,setEditError]=useState("");
  const editErrorRef=useRef("");
  const active=coffees.find(c=>c.id===selected);
- const activeCoffees=coffees.filter(c=>!c.deprecated);
+ const activeCoffees=useMemo(()=>coffees.filter(c=>!c.deprecated),[coffees]);
  const filtered=useMemo(()=>coffees.filter(c=>(filter==="all"||(filter==="active"&&!c.deprecated)||(filter==="deprecated"&&c.deprecated))&&[c.name,c.roaster,c.origin,c.process,c.flavors].join(" ").toLowerCase().includes(query.toLowerCase())),[coffees,query,filter]);
- const printCoffees=chosen.map(id=>coffees.find(c=>c.id===id)).filter((c):c is Coffee=>!!c&&!c.deprecated);
- const pages=Array.from({length:Math.ceil(printCoffees.length/2)},(_,i)=>printCoffees.slice(i*2,i*2+2));
+ const printCoffees=useMemo(()=>{const byId=new Map(activeCoffees.map(c=>[c.id,c]));return chosen.map(id=>byId.get(id)).filter((c):c is Coffee=>!!c)},[activeCoffees,chosen]);
+ const pages=useMemo(()=>Array.from({length:Math.ceil(printCoffees.length/2)},(_,i)=>printCoffees.slice(i*2,i*2+2)),[printCoffees]);
  const backupRef=useRef<HTMLInputElement>(null);
  const cloudRef=useRef<CloudLibrary|null>(null);
  const latestRef=useRef<Library|null>(null);
@@ -291,7 +292,7 @@ export default function App(){
  <div className="nav-head"><a className="brand" href="https://yhcoffee.github.io/" aria-label="YIHUI home">YIHUI</a><button type="button" className="nav-close icon-button" aria-label="Close menu" onClick={()=>setMenuOpen(false)}><X size={22}/></button></div>
  <div className="nav-label">Pour Over</div>
  <nav className="nav-links" aria-label="Sections"><button type="button" className={view==="recipes"?"selected":""} onClick={()=>navigate("recipes")}><CoffeeIcon size={17}/> Coffees</button><button type="button" className={view==="print"?"selected":""} onClick={()=>openPrint()}><Printer size={17}/> Print cards</button></nav>
- <div className="nav-footer"><button type="button" className={"yh-data-link "+(view==="backup"?"selected":"")} onClick={()=>navigate("backup")}><span className="settings-icon" aria-hidden="true">⚙</span> Data &amp; Backup</button><div className="yh-version">YIHUI · Pour Over · v1.0</div></div>
+ <div className="nav-footer"><button type="button" className={"yh-data-link "+(view==="backup"?"selected":"")} onClick={()=>navigate("backup")}><span className="settings-icon" aria-hidden="true">⚙</span> Data &amp; Backup</button><div className="yh-version">YIHUI · Pour Over · v1.1</div></div>
  </aside>
  <button type="button" className="nav-scrim" aria-label="Close menu" onClick={()=>setMenuOpen(false)}/>
  <div className="app-main"><header className="mobilebar"><button type="button" className="button small" aria-label="Open menu" aria-expanded={menuOpen} aria-controls="pourNavigation" onClick={()=>setMenuOpen(true)}>☰ Menu</button><a className="brand" href="https://yhcoffee.github.io/" aria-label="YIHUI home">YIHUI</a></header>
@@ -321,6 +322,6 @@ export default function App(){
  </div><div className="modal-footer"><span className={"auto-save-label "+(editError?"bad":"")}><span className={"state-dot "+(editError?"bad":"")}/>{editError?"Changes not saved":saving?"Saving changes…":"Changes saved automatically"}</span><div className="inline-actions"><button type="button" className="button primary" disabled={!!editError} onClick={closeEditor}><Check size={17}/> Done</button></div></div></form></div></div>}
  {notice&&<div className="toast" role="status"><Check size={17}/>{notice}</div>}
  </div>
- <div className="print-only">{pages.map((pair,i)=><PrintSheet key={i} pair={pair}/>)}</div>
+ <div className="print-only">{pages.map((pair,i)=><MemoPrintSheet key={i} pair={pair}/>)}</div>
  </>;
 }
